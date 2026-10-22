@@ -1,0 +1,144 @@
+
+.btn-navidad {
+  background: linear-gradient(135deg, #1e7e34, #d9534f);
+  color: #ffffff;
+  border: 1px solid #ffd700;
+  border-radius: 6px;
+  padding: 6px 12px;
+  font-weight: bold;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+  transition: all 0.2s ease-in-out;
+}
+
+.btn-navidad:hover {
+  transform: scale(1.05);
+  box-shadow: 0 4px 10px rgba(217, 83, 79, 0.4);
+}
+
+.btn-navidad.active {
+  background: linear-gradient(135deg, #d9534f, #b22222);
+  border-color: #ffffff;
+  box-shadow: 0 0 10px rgba(255, 215, 0, 0.8);
+}
+
+/* Marca de agua  */
+body.christmas-mode {
+  background-image: radial-gradient(rgba(220, 38, 38, 0.05) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* Capas superpuestas */
+.snow-overlay, .festive-overlay, .click-effects-overlay, .santa-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 99999;
+  overflow: hidden;
+}
+
+/* Copos de nieve blancos con contorno negro */
+.snowflake {
+  position: absolute;
+  top: -20px;
+  color: #ffffff;
+  text-shadow: 
+    -1px -1px 0 #000,  
+     1px -1px 0 #000,
+    -1px  1px 0 #000,
+     1px  1px 0 #000,
+     0 0 5px rgba(0, 0, 0, 0.8);
+  user-select: none;
+  pointer-events: none;
+  animation: fall linear infinite;
+}
+
+@keyframes fall {
+  0% {
+    transform: translateY(-20px) rotate(0deg) translateX(0);
+  }
+  50% {
+    transform: translateY(50vh) rotate(180deg) translateX(15px);
+  }
+  100% {
+    transform: translateY(105vh) rotate(360deg) translateX(-15px);
+  }
+}
+
+/* Iconos flotantes expansivos de abajo hacia arriba */
+.floating-festive-icon {
+  position: absolute;
+  user-select: none;
+  pointer-events: none;
+  animation: floatAndExpand ease-out forwards;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3));
+}
+
+@keyframes floatAndExpand {
+  0% {
+    transform: scale(0.2) translateY(0) rotate(0deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+    transform: scale(1.1) translateY(-40px) rotate(10deg);
+  }
+  100% {
+    transform: scale(1) translateY(-220px) rotate(-10deg);
+    opacity: 0;
+  }
+}
+
+/* volando papa */
+.santa-flight {
+  position: absolute;
+  bottom: -50px;
+  left: -150px;
+  font-size: 2.5rem;
+  user-select: none;
+  pointer-events: none;
+  filter: drop-shadow(0 4px 8px rgba(0,0,0,0.4));
+  animation: flySanta 7s ease-in-out forwards;
+}
+
+@keyframes flySanta {
+  0% {
+    transform: translate(0, 0) scale(0.6) rotate(-10deg);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(115vw, -115vh) scale(1.2) rotate(-10deg);
+    opacity: 0;
+  }
+}
+
+/* explotar al dar clic */
+.burst-particle {
+  position: absolute;
+  user-select: none;
+  pointer-events: none;
+  animation: burstAndFade 0.8s ease-out forwards;
+}
+
+@keyframes burstAndFade {
+  0% {
+    transform: translate(0, 0) scale(0.3);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--tx), var(--ty)) scale(1.3);
+    opacity: 0;
+  }
+}

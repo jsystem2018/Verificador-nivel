@@ -11,13 +11,10 @@
     <link rel="stylesheet" href="css/llamadas.css">
     <link rel="stylesheet" href="css/rechazo.css">
     <link rel="stylesheet" href="css/activacion.css">
-    
-
+    <link rel="stylesheet" href="css/navidad.css">
 </head>
 
 <body class="bg-bg-gray">
-
-    
 
     <!-- LOGIN-->
     <div id="login-card">
@@ -80,16 +77,18 @@
                 <a id="link-activacion" href="#section-activacion" class="menu-nav-item">ACTIVACION</a>
                 <a id="link-reprogramacion" href="#section-reprogramacion" class="menu-nav-item">REPROGRAMACIÓN</a>
                 <a href="activaciones.html" class="menu-nav-item">DELEGAR</a>
-            
             </nav>
-
-
 
             <div class="action-buttons">
                 <div id="user-info-display" style="display: flex; flex-direction: column; align-items: flex-end; font-size: 0.75rem; color: #4b5563; line-height: 1.2; text-align: right;">
                     <span id="adp-name" style="font-weight: 600; color: var(--text-color);"></span>
                     <span id="user-e-id"></span>
                 </div>
+
+                <!-- btn navidad -->
+                <button id="btnNavidad" class="btn-navidad" title="Activar/Desactivar Tema Navideño">
+                    🎄 <span>Navidad</span>
+                </button>
 
                 <button onclick="logout()" class="btn-red">SALIR</button>
             </div>
@@ -169,9 +168,6 @@
 
     </div>
 </div>
-
-
-
             
           <!-- ===========================
      SECCION 2 - MODULO SENAL
@@ -220,12 +216,10 @@
 
     </div>
 </div>
-
             
            <!-- ============================================================
      SECCION 3 SEGUIMIENTO DE LLAMADAS 
      ============================================================ -->
-
 <div id="section-seguimiento" class="content-section">
 
     <h2 class="section-title">Plantilla SEGUIMIENTO</h2>
@@ -269,8 +263,6 @@
 
     </div>
 </div>
-
-
            
           <!-- SECCION 4 - RECHAZO -->
 <div id="section-rechazo" class="content-section">
@@ -307,8 +299,6 @@
 
     </div>
 </div>
-
-
           
           <!-- ===========================
      SECCION 5  MODULO ACTIVACION
@@ -383,7 +373,6 @@
       <!-- =========================================================
      GENERAR MTA - TELEFONO ARRIS
 ======================================================== -->
-
 <div class="emta-hex-box">
 
   <h4>Generar Telefono</h4>
@@ -406,8 +395,6 @@
   </div>
 
 </div>
-
-
 
     </div>
 
@@ -436,7 +423,6 @@
     </div>
 </div>
 
-
             <!-- SECCIoN 6 REPROGRAMACIoN  -->
             <div id="section-reprogramacion" class="content-section">
                 <h2 class="section-title">Modulo REPROGRAMACION</h2>
@@ -450,8 +436,6 @@
         </div>
     </div>
 
- 
-
     <footer id="main-footer" class="hidden">
         <p>Desarrollado por JAMES MONTALVO © 2026 | Version 5.0</p>
     </footer>
@@ -462,10 +446,7 @@
     <script src="js/llamadas.js"></script>
     <script src="js/rechazo.js"></script>
     <script src="js/activacion.js"></script>
-    
-
-    
-
+    <script src="js/navidad.js"></script>
 
 </body>
 </html>
