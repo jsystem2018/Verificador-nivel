@@ -62,6 +62,12 @@ body.fondo-mes-on #main-footer {
     z-index: 1;
 }
 
+/* El fondo fixed tapa el login si no tiene stacking propio */
+body.fondo-mes-on #login-card {
+    position: relative;
+    z-index: 2;
+}
+
 body.fondo-mes-on .header-fixed {
     z-index: 40;
 }
