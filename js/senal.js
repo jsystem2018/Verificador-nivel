@@ -44,15 +44,24 @@ function extraerNumeros(fragmento) {
     return encontrados;
 }
 
+function recortarBloqueModem(texto) {
+    var inicio = /datos\s+del\s+m[oó]dem\s+por\s+cable/i.exec(texto);
+    var bloque = inicio ? texto.slice(inicio.index) : texto;
+    var fin = /(?:\bdiagn[oó]stico\s+snmp\b|\btraceroute\b|\bsuscripciones\b|\bdispositivos\b|\bhistorial\b|\bping\b(?!\s*s))/i.exec(bloque);
+    if (fin && fin.index > 40) bloque = bloque.slice(0, fin.index);
+    return bloque;
+}
+
 function localizarFilas(texto) {
+    texto = recortarBloqueModem(texto);
     var marcas = [
-        { id: "velDs", re: /velocidad\s*d\s*\/\s*s|velocidad\s*downstream|\bvel(?:ocidad)?\s*ds\b/i },
-        { id: "velUs", re: /velocidad\s*u\s*\/\s*s|velocidad\s*upstream|\bvel(?:ocidad)?\s*us\b/i },
+        { id: "velDs", re: /velocidad\s*d\s*\/\s*s(?:\s*\([^)]*\))?|velocidad\s*downstream|\bvel(?:ocidad)?\s*ds\b/i },
+        { id: "velUs", re: /velocidad\s*u\s*\/\s*s(?:\s*\([^)]*\))?|velocidad\s*upstream|\bvel(?:ocidad)?\s*us\b/i },
         { id: "velBw", re: /\bBW\b/i },
         { id: "snrUs", re: /u\s*\/\s*s\s*snr|snr\s*u\s*\/\s*s|snr\s*upstream|\bsnr\s*us\b|\bus\s*snr\b/i },
-        { id: "snrDs", re: /d\s*\/\s*s\s*snr|snr\s*d\s*\/\s*s|snr\s*downstream|\bsnr\s*ds\b|\bds\s*snr\b/i },
-        { id: "potDs", re: /potencia\s*downstream|potencia\s*d\s*\/\s*s|\bpotencia\s*ds\b/i },
-        { id: "potUs", re: /potencia\s*upstream|potencia\s*u\s*\/\s*s|\bpotencia\s*us\b/i },
+        { id: "snrDs", re: /d\s*\/\s*s\s*snr(?:\s*\([^)]*\))?|snr\s*d\s*\/\s*s|snr\s*downstream|\bsnr\s*ds\b|\bds\s*snr\b/i },
+        { id: "potDs", re: /potencia\s*downstream(?:\s*\([^)]*\))?|potencia\s*d\s*\/\s*s|\bpotencia\s*ds\b/i },
+        { id: "potUs", re: /potencia\s*upstream(?:\s*\([^)]*\))?|potencia\s*u\s*\/\s*s|\bpotencia\s*us\b/i },
         { id: "firmware", re: /versi[oó]n\s+de\s+firmware|\bfirmware\b/i },
         { id: "compensacion", re: /compensaci[oó]n(?:\s+de\s+tiempo)?/i },
         { id: "actividad", re: /tiempo\s+de\s+actividad/i },
@@ -82,7 +91,8 @@ function localizarFilas(texto) {
         var numeros = extraerNumeros(fragmento);
         if (actual.id === "velBw") {
             if (!datos.velDs.length) datos.velDs = numeros.slice(0, 1);
-        } else if (actual.id === "velDs" || actual.id === "velUs") {
+        } else if (actual.id === "velDs" || actual.id === "velUs" || actual.id === "snrUs" || actual.id === "potUs") {
+            // En Hygeia estas filas traen un solo valor.
             datos[actual.id] = numeros.slice(0, 1);
         } else {
             datos[actual.id] = numeros;
@@ -98,25 +108,53 @@ function mediana(valores) {
     return (ordenados[medio - 1] + ordenados[medio]) / 2;
 }
 
-function grupoPrincipal(valores, limite) {
-    var indexed = valores.map(function (v, i) { return { v: v, i: i }; });
-    indexed.sort(function (a, b) { return a.v - b.v; });
-    var referencia = indexed[Math.floor((indexed.length - 1) / 2)].v;
-    var mejor = null;
-    var fin = 0;
-    for (var inicio = 0; inicio < indexed.length; inicio++) {
-        if (fin < inicio) fin = inicio;
-        while (fin < indexed.length && indexed[fin].v - indexed[inicio].v <= limite + 0.000001) fin++;
-        var cuenta = fin - inicio;
-        var centro = (indexed[inicio].v + indexed[fin - 1].v) / 2;
-        var distancia = Math.abs(centro - referencia);
-        if (!mejor || cuenta > mejor.cuenta || (cuenta === mejor.cuenta && distancia < mejor.distancia)) {
-            mejor = { inicio: inicio, fin: fin, cuenta: cuenta, distancia: distancia };
+function esPortadoraDocsis31(valor) {
+    return Math.abs(valor) < 0.000001;
+}
+
+function analizarDispersionDs(valores) {
+    var indicesAnalizar = [];
+    var indicesDocsis = [];
+    valores.forEach(function (valor, indice) {
+        if (esPortadoraDocsis31(valor)) indicesDocsis.push(indice);
+        else indicesAnalizar.push(indice);
+    });
+
+    var saltos = [];
+    var idsFuera = {};
+    var maxConsecutiva = 0;
+    for (var i = 0; i < indicesAnalizar.length - 1; i++) {
+        var a = indicesAnalizar[i];
+        var b = indicesAnalizar[i + 1];
+        var diff = redondear(Math.abs(valores[b] - valores[a]), 2);
+        if (diff > maxConsecutiva) maxConsecutiva = diff;
+        if (diff > 4.9) {
+            saltos.push({ a: a, b: b, diff: diff });
+            idsFuera[a] = true;
+            idsFuera[b] = true;
         }
     }
-    var ids = {};
-    for (var k = mejor.inicio; k < mejor.fin; k++) ids[indexed[k].i] = true;
-    return ids;
+
+    var portadorasConDiff = Object.keys(idsFuera).length;
+    var color = "verde";
+    if (portadorasConDiff >= 4 || saltos.length >= 4) color = "rojo";
+    else if (portadorasConDiff > 0 || saltos.length > 0) color = "naranja";
+    else if (maxConsecutiva > 3) color = "amarillo";
+
+    var valoresAnalizados = indicesAnalizar.map(function (indice) { return valores[indice]; });
+    var diferenciaGlobal = valoresAnalizados.length
+        ? redondear(maximo(valoresAnalizados) - minimo(valoresAnalizados), 2)
+        : 0;
+
+    return {
+        idsFuera: idsFuera,
+        saltos: saltos,
+        portadorasConDiff: portadorasConDiff,
+        maxConsecutiva: maxConsecutiva,
+        diferencia: diferenciaGlobal,
+        color: color,
+        indicesDocsis: indicesDocsis
+    };
 }
 
 function claseSnrDs(valor) {
@@ -145,13 +183,6 @@ function clasePotUs(valor) {
     if (valor >= 36.1 && valor <= 52.9) return "amarillo";
     if ((valor >= 33 && valor < 36.1) || (valor > 52.9 && valor <= 55)) return "naranja";
     return "rojo";
-}
-
-function claseDispersion(diferencia, fuera) {
-    if (fuera >= 4) return "rojo";
-    if (fuera > 0 || diferencia > 4.9) return "naranja";
-    if (diferencia > 3) return "amarillo";
-    return "verde";
 }
 
 function aMegabytes(valor, forzarKbps) {
@@ -367,40 +398,46 @@ function renderModal(datos, avisoLista) {
     }
 
     if (datos.potDs.length) {
-        var idsGrupo = grupoPrincipal(datos.potDs, 4.9);
-        var fuera = datos.potDs.length - Object.keys(idsGrupo).length;
-        var diferencia = redondear(maximo(datos.potDs) - minimo(datos.potDs), 2);
-        var colorDispersion = claseDispersion(diferencia, fuera);
-        var peorPotDs = colorDispersion;
+        var dispersion = analizarDispersionDs(datos.potDs);
+        var peorPotDs = dispersion.color;
         var notasPot = [];
         datos.potDs.forEach(function (valor, indice) {
+            if (esPortadoraDocsis31(valor)) return;
             var color = clasePotDs(valor);
-            if (!idsGrupo[indice]) color = peorColor(color, fuera >= 4 ? "rojo" : "naranja");
+            if (dispersion.idsFuera[indice]) {
+                color = peorColor(color, dispersion.portadorasConDiff >= 4 || dispersion.saltos.length >= 4 ? "rojo" : "naranja");
+            }
             peorPotDs = peorColor(peorPotDs, color);
         });
         sumar(peorPotDs);
-        var bajas = datos.potDs.filter(function (valor) { return valor < -15; });
-        var altas = datos.potDs.filter(function (valor) { return valor > 20.9; });
+        var bajas = datos.potDs.filter(function (valor) { return !esPortadoraDocsis31(valor) && valor < -15; });
+        var altas = datos.potDs.filter(function (valor) { return !esPortadoraDocsis31(valor) && valor > 20.9; });
+        if (dispersion.indicesDocsis.length > 1) {
+            notasPot.push("Hay " + dispersion.indicesDocsis.length + " lecturas en 0.0 dBmV. La portadora DOCSIS 3.1 (0.0) solo debe aparecer una vez y no se usa para el rechazo por diferencia.");
+        }
         if (bajas.length) {
             notasPot.push("La potencia downstream baja hasta " + fmtDb(minimo(bajas)) + " dBmV. En el CM el mínimo es -15 dBmV. La señal se atenuó entre el TAP y el módem (acometida, conectores, splitter o cable interno). No se valida el nivel de recepción. Si no se corrige en el domicilio, gestiona reenvío de señal.");
         }
         if (altas.length) {
             notasPot.push("La potencia downstream sube hasta " + fmtDb(maximo(altas)) + " dBmV. En el CM el máximo es 20.9 dBmV. Un nivel alto puede saturar el sintonizador. No se valida. Gestiona reenvío de señal para bajar el nivel en planta.");
         }
-        if (colorDispersion === "rojo") {
-            notasPot.push("La diferencia entre portadoras downstream es " + fmtDb(diferencia) + " dB y " + fuera + " portadoras quedan fuera del grupo. El máximo permitido es 4.9 dB, y con 4 o más portadoras en diferencia la validación se rechaza: el espectro no está parejo (tilt o falla de ecualización). No se valida la potencia downstream. Gestiona reenvío de señal.");
-        } else if (colorDispersion === "naranja") {
-            notasPot.push("La diferencia entre portadoras downstream es " + fmtDb(diferencia) + " dB y " + fuera + " portadora(s) se separan del grupo. El máximo parejo es 4.9 dB. Todavía no llegan a 4, pero el nivel no está parejo y no se valida. Revisa conector, splitter y cable; si no corrige, gestiona reenvío de señal.");
+        if (dispersion.color === "rojo") {
+            notasPot.push("Hay " + dispersion.portadorasConDiff + " portadoras con diferencia mayor a 4.9 dB entre portadoras consecutivas (máx. salto " + fmtDb(dispersion.maxConsecutiva) + " dB). Con 4 o más portadoras en diferencia se rechaza: el espectro no está parejo (tilt o falla de ecualización). El 0.0 de DOCSIS 3.1 no se considera. No se valida la potencia downstream. Gestiona reenvío de señal.");
+        } else if (dispersion.color === "naranja") {
+            notasPot.push("Hay " + dispersion.portadorasConDiff + " portadora(s) con diferencia mayor a 4.9 dB entre consecutivas (máx. salto " + fmtDb(dispersion.maxConsecutiva) + " dB). El máximo parejo entre P1-P2, P2-P3 y así sucesivamente es 4.9 dB. Todavía no llegan a 4, pero el nivel no está parejo y no se valida. El 0.0 de DOCSIS 3.1 no se considera. Revisa conector, splitter y cable; si no corrige, gestiona reenvío de señal.");
         }
         filas.push({
             etiqueta: "Potencia Downstream (dBmV)",
             valor: valoresConCheck(datos.potDs, function (valor, indice) {
+                if (esPortadoraDocsis31(valor)) return "verde";
                 var color = clasePotDs(valor);
-                if (!idsGrupo[indice]) color = peorColor(color, fuera >= 4 ? "rojo" : "naranja");
+                if (dispersion.idsFuera[indice]) {
+                    color = peorColor(color, dispersion.portadorasConDiff >= 4 || dispersion.saltos.length >= 4 ? "rojo" : "naranja");
+                }
                 return color;
             }),
             color: peorPotDs,
-            resultado: "Dif. " + fmtDb(diferencia) + " dB",
+            resultado: "Dif. " + fmtDb(dispersion.maxConsecutiva) + " dB",
             nota: notasPot.join(" ")
         });
     }
@@ -556,8 +593,8 @@ function evaluarEstabilidad() {
             titulo.textContent = "NO SE PUDO LEER";
             var detalle = document.createElement("p");
             detalle.textContent = tieneLetras
-                ? "No encontré las filas del módem. Pega el bloque de Datos del módem por cable, con velocidad, SNR y potencias. Ejemplo: Velocidad D / S (kbps): 420000."
-                : "Ingresar valores validos. Puedes pegar el bloque del módem o una lista de números separados por comas.";
+                ? "No encontré las etiquetas del módem. Pega toda la página de Hygeia o el bloque Datos del módem por cable, con Velocidad D/S, U/S SNR, D/S SNR, Potencia Downstream y Potencia Upstream."
+                : "Ingresar valores validos. Puedes pegar el bloque del módem, toda la página de Hygeia o una lista de números separados por comas.";
             caja.appendChild(titulo);
             caja.appendChild(detalle);
             dictamen.appendChild(caja);
@@ -569,12 +606,18 @@ function evaluarEstabilidad() {
 
         var centro = mediana(sueltos);
         var aviso;
-        if (centro >= 30 && centro <= 60) {
-            datos.potUs = sueltos;
-            aviso = "Lista sin etiquetas. Por el valor central (" + fmtDb(centro) + ") se analizó como potencia upstream del CM, rango 36.1 a 52.9 dBmV. Si estos números son SNR o potencia downstream, pega el bloque con el nombre de cada fila para convertir el plan a MB y evaluar cada métrica.";
-        } else {
+        var cuantos = sueltos.length;
+        // Plantilla EMTA: D/S SNR y Potencia DS traen varias portadoras;
+        // Potencia Upstream suele ser un solo valor.
+        if (cuantos > 1 && centro >= 21) {
+            datos.snrDs = sueltos;
+            aviso = "Lista sin etiquetas. Hay " + cuantos + " valores (central " + fmtDb(centro) + "), típico de D/S SNR (Fuente módem): cada portadora debe ser mayor a 33 dB. Si es potencia downstream o upstream, pega el bloque con el nombre de cada fila.";
+        } else if (cuantos > 1) {
             datos.potDs = sueltos;
-            aviso = "Lista sin etiquetas. Por el valor central (" + fmtDb(centro) + ") se analizó como potencia downstream del CM, rango -15 a 20.9 dBmV, diferencia máxima 4.9 dB. Si estos números son SNR o potencia upstream, pega el bloque con el nombre de cada fila.";
+            aviso = "Lista sin etiquetas. Hay " + cuantos + " valores (central " + fmtDb(centro) + "), típico de Potencia Downstream (dBmV), rango -15 a 20.9 dBmV, diferencia consecutiva máxima 4.9 dB (el 0.0 de DOCSIS 3.1 no se usa para el rechazo). Si es SNR o potencia upstream, pega el bloque con el nombre de cada fila.";
+        } else {
+            datos.potUs = sueltos;
+            aviso = "Lista sin etiquetas. Un solo valor (" + fmtDb(centro) + "), típico de Potencia Upstream (dBmV), rango 36.1 a 52.9 dBmV. Si es U/S SNR u otra métrica, pega el bloque con el nombre de cada fila.";
         }
         renderModal(datos, aviso);
         return;

@@ -12,6 +12,7 @@
     <link rel="stylesheet" href="css/rechazo.css">
     <link rel="stylesheet" href="css/activacion.css">
     <link rel="stylesheet" href="css/navidad.css">
+    <link rel="stylesheet" href="css/fondos.css">
 </head>
 
 <body class="bg-bg-gray">
@@ -85,9 +86,11 @@
                     <span id="user-e-id"></span>
                 </div>
 
-                <!-- btn navidad -->
                 <button id="btnNavidad" class="btn-navidad" title="Activar/Desactivar Tema Navideño">
                     🎄 <span>Navidad</span>
+                </button>
+                <button type="button" id="btnFondoMes" class="btn-fondo-mes" title="Fondo del mes" aria-label="Fondo del mes" aria-pressed="true">
+                    <span class="btn-fondo-icono" aria-hidden="true">⚓</span>
                 </button>
 
                 <button onclick="logout()" class="btn-red">SALIR</button>
@@ -182,10 +185,10 @@
         <div class="card">
 
             <h3 class="senal-title">EMTA</h3>
-            <p class="senal-sub">Pega velocidad, SNR y potencias del modem.</p>
+            <p class="senal-sub">Presiona las teclas "Ctrl+A" Luego pegas aqui</p>
 
             <textarea id="valores" class="senal-textarea"
-                placeholder="Copia y Pega los valores de HIgeria"></textarea>
+                placeholder="Presiona la tecla 'Ctrl + A',luego 'Ctrl+c' y luego 'Ctrl+V'."></textarea>
 
             <div class="senal-btn-row">
                 <button onclick="evaluarEstabilidad()" class="btn-primary">Evaluar</button>
@@ -460,6 +463,7 @@
     <script src="js/rechazo.js"></script>
     <script src="js/activacion.js"></script>
     <script src="js/navidad.js"></script>
+    <script src="js/fondos.js"></script>
 
 </body>
 </html>

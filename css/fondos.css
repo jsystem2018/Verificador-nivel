@@ -1,0 +1,92 @@
+.btn-fondo-mes {
+    background: linear-gradient(135deg, #1e293b, #334155);
+    color: #f8fafc;
+    border: 1px solid #94a3b8;
+    border-radius: 6px;
+    padding: 6px 12px;
+    font-weight: bold;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+    transition: all 0.2s ease-in-out;
+    line-height: 1;
+}
+
+.btn-fondo-mes .btn-fondo-icono {
+    font-size: 1.1rem;
+}
+
+.btn-fondo-mes:hover {
+    transform: scale(1.05);
+    box-shadow: 0 4px 10px rgba(51, 65, 85, 0.45);
+}
+
+.btn-fondo-mes.active {
+    background: linear-gradient(135deg, #0f172a, #1e3a5f);
+    border-color: #e2e8f0;
+    box-shadow: 0 0 10px rgba(148, 163, 184, 0.7);
+}
+
+#fondoMesCapa {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background-position: center center;
+    background-repeat: no-repeat;
+    background-size: cover;
+    opacity: 0;
+    transition: opacity 0.35s ease;
+}
+
+#fondoMesCapa.fondo-mes-activo {
+    opacity: 1;
+}
+
+body.fondo-mes-on {
+    background-color: transparent;
+}
+
+body.fondo-mes-on #main-content {
+    background-color: transparent;
+}
+
+body.fondo-mes-on #main-content,
+body.fondo-mes-on .header-fixed,
+body.fondo-mes-on .main-container,
+body.fondo-mes-on .action-buttons,
+body.fondo-mes-on #main-footer {
+    position: relative;
+    z-index: 1;
+}
+
+body.fondo-mes-on .header-fixed {
+    z-index: 40;
+}
+
+body.fondo-mes-on #main-footer {
+    z-index: 2;
+    background-color: #2D3EED;
+    color: #fff;
+}
+
+body.fondo-mes-on .section-title,
+body.fondo-mes-on .senal-title {
+    color: #0f172a;
+    background: rgba(255, 255, 255, 0.92);
+    display: inline-block;
+    padding: 0.3rem 0.85rem;
+    border-radius: 0.5rem;
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.15);
+}
+
+body.fondo-mes-on .section-description,
+body.fondo-mes-on .senal-sub {
+    color: #1f2937;
+    background: rgba(255, 255, 255, 0.88);
+    display: inline-block;
+    padding: 0.2rem 0.7rem;
+    border-radius: 0.4rem;
+}
