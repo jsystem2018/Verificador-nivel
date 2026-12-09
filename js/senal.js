@@ -113,16 +113,23 @@ function esPortadoraDocsis31(valor) {
 }
 
 function analizarDispersionDs(valores) {
-    var indicesAnalizar = [];
     var indicesDocsis = [];
     valores.forEach(function (valor, indice) {
         if (esPortadoraDocsis31(valor)) indicesDocsis.push(indice);
-        else indicesAnalizar.push(indice);
+    });
+
+    // Solo un 0.0 se trata como DOCSIS 3.1 (el último); los 0.0 extras sí se comparan.
+    var indiceDocsisIgnorado = indicesDocsis.length ? indicesDocsis[indicesDocsis.length - 1] : -1;
+
+    var indicesAnalizar = [];
+    valores.forEach(function (_valor, indice) {
+        if (indice !== indiceDocsisIgnorado) indicesAnalizar.push(indice);
     });
 
     var saltos = [];
     var idsFuera = {};
     var maxConsecutiva = 0;
+    var maxSaltoFuera = 0;
     for (var i = 0; i < indicesAnalizar.length - 1; i++) {
         var a = indicesAnalizar[i];
         var b = indicesAnalizar[i + 1];
@@ -130,30 +137,30 @@ function analizarDispersionDs(valores) {
         if (diff > maxConsecutiva) maxConsecutiva = diff;
         if (diff > 4.9) {
             saltos.push({ a: a, b: b, diff: diff });
+            // Solo la portadora de origen del salto (ej. P1 si P1-P2 > 4.9 y P2-P3 está bien)
             idsFuera[a] = true;
-            idsFuera[b] = true;
+            if (diff > maxSaltoFuera) maxSaltoFuera = diff;
         }
     }
 
     var portadorasConDiff = Object.keys(idsFuera).length;
     var color = "verde";
+    // Rechazo solo con 4 o más portadoras en salto > 4.9; con 1–3 se valida con seguimiento.
     if (portadorasConDiff >= 4 || saltos.length >= 4) color = "rojo";
-    else if (portadorasConDiff > 0 || saltos.length > 0) color = "naranja";
+    else if (portadorasConDiff > 0 || saltos.length > 0) color = "amarillo";
     else if (maxConsecutiva > 3) color = "amarillo";
-
-    var valoresAnalizados = indicesAnalizar.map(function (indice) { return valores[indice]; });
-    var diferenciaGlobal = valoresAnalizados.length
-        ? redondear(maximo(valoresAnalizados) - minimo(valoresAnalizados), 2)
-        : 0;
 
     return {
         idsFuera: idsFuera,
         saltos: saltos,
         portadorasConDiff: portadorasConDiff,
         maxConsecutiva: maxConsecutiva,
-        diferencia: diferenciaGlobal,
+        // Mayor salto entre los que superan 4.9 (no se suman portadoras ni saltos)
+        maxSaltoFuera: maxSaltoFuera,
+        diferencia: maxSaltoFuera || maxConsecutiva,
         color: color,
-        indicesDocsis: indicesDocsis
+        indicesDocsis: indicesDocsis,
+        indiceDocsisIgnorado: indiceDocsisIgnorado
     };
 }
 
@@ -401,11 +408,13 @@ function renderModal(datos, avisoLista) {
         var dispersion = analizarDispersionDs(datos.potDs);
         var peorPotDs = dispersion.color;
         var notasPot = [];
+        var rechazoPorDiff = dispersion.portadorasConDiff >= 4 || dispersion.saltos.length >= 4;
+        var colorDiffPortadora = rechazoPorDiff ? "rojo" : "amarillo";
         datos.potDs.forEach(function (valor, indice) {
             if (esPortadoraDocsis31(valor)) return;
             var color = clasePotDs(valor);
             if (dispersion.idsFuera[indice]) {
-                color = peorColor(color, dispersion.portadorasConDiff >= 4 || dispersion.saltos.length >= 4 ? "rojo" : "naranja");
+                color = peorColor(color, colorDiffPortadora);
             }
             peorPotDs = peorColor(peorPotDs, color);
         });
@@ -413,7 +422,7 @@ function renderModal(datos, avisoLista) {
         var bajas = datos.potDs.filter(function (valor) { return !esPortadoraDocsis31(valor) && valor < -15; });
         var altas = datos.potDs.filter(function (valor) { return !esPortadoraDocsis31(valor) && valor > 20.9; });
         if (dispersion.indicesDocsis.length > 1) {
-            notasPot.push("Hay " + dispersion.indicesDocsis.length + " lecturas en 0.0 dBmV. La portadora DOCSIS 3.1 (0.0) solo debe aparecer una vez y no se usa para el rechazo por diferencia.");
+            notasPot.push("Hay " + dispersion.indicesDocsis.length + " lecturas en 0.0 dBmV. Solo una se toma como DOCSIS 3.1 (no se evalúa); las demás sí se comparan con las vecinas (máx. 4.9 dB entre consecutivas).");
         }
         if (bajas.length) {
             notasPot.push("La potencia downstream baja hasta " + fmtDb(minimo(bajas)) + " dBmV. En el CM el mínimo es -15 dBmV. La señal se atenuó entre el TAP y el módem (acometida, conectores, splitter o cable interno). No se valida el nivel de recepción. Si no se corrige en el domicilio, gestiona reenvío de señal.");
@@ -421,10 +430,11 @@ function renderModal(datos, avisoLista) {
         if (altas.length) {
             notasPot.push("La potencia downstream sube hasta " + fmtDb(maximo(altas)) + " dBmV. En el CM el máximo es 20.9 dBmV. Un nivel alto puede saturar el sintonizador. No se valida. Gestiona reenvío de señal para bajar el nivel en planta.");
         }
+        var difMostrada = dispersion.maxSaltoFuera > 0 ? dispersion.maxSaltoFuera : dispersion.maxConsecutiva;
         if (dispersion.color === "rojo") {
-            notasPot.push("Hay " + dispersion.portadorasConDiff + " portadoras con diferencia mayor a 4.9 dB entre portadoras consecutivas (máx. salto " + fmtDb(dispersion.maxConsecutiva) + " dB). Con 4 o más portadoras en diferencia se rechaza: el espectro no está parejo (tilt o falla de ecualización). El 0.0 de DOCSIS 3.1 no se considera. No se valida la potencia downstream. Gestiona reenvío de señal.");
-        } else if (dispersion.color === "naranja") {
-            notasPot.push("Hay " + dispersion.portadorasConDiff + " portadora(s) con diferencia mayor a 4.9 dB entre consecutivas (máx. salto " + fmtDb(dispersion.maxConsecutiva) + " dB). El máximo parejo entre P1-P2, P2-P3 y así sucesivamente es 4.9 dB. Todavía no llegan a 4, pero el nivel no está parejo y no se valida. El 0.0 de DOCSIS 3.1 no se considera. Revisa conector, splitter y cable; si no corrige, gestiona reenvío de señal.");
+            notasPot.push("Hay " + dispersion.portadorasConDiff + " portadoras con diferencia mayor a 4.9 dB entre portadoras consecutivas (mayor salto " + fmtDb(dispersion.maxSaltoFuera) + " dB). Con 4 o más portadoras en diferencia se rechaza: el espectro no está parejo (tilt o falla de ecualización). El 0.0 de DOCSIS 3.1 no se considera. No se valida la potencia downstream. Gestiona reenvío de señal.");
+        } else if (dispersion.portadorasConDiff > 0 || dispersion.saltos.length > 0) {
+            notasPot.push("Hay " + dispersion.portadorasConDiff + " portadora(s) con diferencia mayor a 4.9 dB entre consecutivas (mayor salto " + fmtDb(dispersion.maxSaltoFuera) + " dB). El máximo parejo es 4.9 dB. Como son menos de 4 portadoras, sí se puede validar con seguimiento. Revisa conector, splitter y cable.");
         }
         filas.push({
             etiqueta: "Potencia Downstream (dBmV)",
@@ -432,12 +442,12 @@ function renderModal(datos, avisoLista) {
                 if (esPortadoraDocsis31(valor)) return "verde";
                 var color = clasePotDs(valor);
                 if (dispersion.idsFuera[indice]) {
-                    color = peorColor(color, dispersion.portadorasConDiff >= 4 || dispersion.saltos.length >= 4 ? "rojo" : "naranja");
+                    color = peorColor(color, colorDiffPortadora);
                 }
                 return color;
             }),
             color: peorPotDs,
-            resultado: "Dif. " + fmtDb(dispersion.maxConsecutiva) + " dB",
+            resultado: "Dif. " + fmtDb(difMostrada) + " dB",
             nota: notasPot.join(" ")
         });
     }
